@@ -82,13 +82,16 @@ def fetch(steam_id: str) -> dict:
     profile = players[0]
     print("  → Profile OK")
 
-    # Account level
+    # Account level + badge count
     try:
         badges = _get("IPlayerService/GetBadges/v1/", steamid=steam_id)
-        level = badges.get("response", {}).get("player_level")
+        resp = badges.get("response", {})
+        level = resp.get("player_level")
+        badge_count = len(resp.get("badges", []))
     except Exception as e:
-        print(f"  ⚠️  Level unavailable ({e})", file=sys.stderr)
+        print(f"  ⚠️  Badges unavailable ({e})", file=sys.stderr)
         level = None
+        badge_count = None
 
     # Recently played (last 2 weeks, max 5)
     recent_resp = _get("IPlayerService/GetRecentlyPlayedGames/v1/",
@@ -115,6 +118,7 @@ def fetch(steam_id: str) -> dict:
     return {
         "profile": profile,
         "level": level,
+        "badge_count": badge_count,
         "game_count": game_count,
         "recent": recent,
         "top": top,

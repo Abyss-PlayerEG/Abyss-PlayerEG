@@ -129,9 +129,13 @@ def render(username: str, data: dict) -> str:
     meta = f"Steam · {steam_id}"
     if level is not None:
         meta += f" · Level {level}"
+    if game_count:
+        meta += f" · {game_count} games"
+    if data.get("badge_count") is not None:
+        meta += f" · {data['badge_count']} badges"
     if joined:
         meta += f" · Since {joined}"
-    parts.append(_text(tx, av_y + 46, esc(_truncate(meta, 64)), SUBTEXT0, 11))
+    parts.append(_text(tx, av_y + 46, esc(_truncate(meta, 80)), SUBTEXT0, 11))
 
     # Top-right timestamp (UTC+8)
     parts.append(_text(W - PAD, TITLE_H + 30, "UTC+8 · LAST UPDATED", OVERLAY0, 10, anchor="end"))
