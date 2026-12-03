@@ -25,14 +25,50 @@ def _embed_image(url: str) -> str | None:
     if not url:
         return None
     try:
-        resp = requests.get(url, timeout=30)
+        resp = requests.get(
+            url, timeout=30,
+            headers={"User-Agent": "Abyss-PlayerEG-profile-readme/1.0"},
+        )
         resp.raise_for_status()
         mime = "image/png" if url.lower().endswith(".png") else "image/jpeg"
         b64 = base64.b64encode(resp.content).decode("ascii")
         return f"data:{mime};base64,{b64}"
     except Exception as e:
-        print(f"  ⚠️  Image skipped ({e})", file=sys.stderr)
+        print(f"  ⚠️  Image skipped ({url[:80]} → {e})", file=sys.stderr)
         return None
+
+
+def _game_icon_urls(game: dict) -> list[str]:
+    """Resolve candidate icon URLs for a game.
+
+    Steam's img_icon_url has appeared as an absolute URL, a root-relative path
+    (/steam/apps/<appid>/<hash>.jpg) or missing — handle all three, falling
+    back to the app's header capsule on the Steam CDN.
+    """
+    appid = game.get("appid")
+    candidates = []
+
+    raw = (game.get("img_icon_url") or "").strip()
+    if raw.startswith(("http://", "https://")):
+        candidates.append(raw)
+    elif raw.startswith("/") and appid:
+        candidates.append(f"https://cdn.cloudflare.steamstatic.com{raw}")
+    elif raw and appid:
+        candidates.append(f"https://cdn.cloudflare.steamstatic.com/steam/apps/{appid}/{raw}")
+    if appid:
+        candidates.append(
+            f"https://cdn.cloudflare.steamstatic.com/steam/apps/{appid}/header.jpg"
+        )
+    return candidates
+
+
+def _embed_game_icon(game: dict) -> str | None:
+    """Try each candidate URL for a game icon until one downloads."""
+    for url in _game_icon_urls(game):
+        uri = _embed_image(url)
+        if uri:
+            return uri
+    return None
 
 
 def fetch(steam_id: str) -> dict:
@@ -74,7 +110,7 @@ def fetch(steam_id: str) -> dict:
     # Inline images (avatars / game icons) as base64 data URIs
     profile["avatar_uri"] = _embed_image(profile.get("avatarfull"))
     for g in recent + top:
-        g["icon_uri"] = _embed_image(g.get("img_icon_url"))
+        g["icon_uri"] = _embed_game_icon(g)
 
     return {
         "profile": profile,
