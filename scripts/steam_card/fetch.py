@@ -38,6 +38,39 @@ def _embed_image(url: str) -> str | None:
         return None
 
 
+def _game_icon_urls(game: dict) -> list[str]:
+    """Resolve candidate icon URLs for a game.
+
+    Steam's img_icon_url has appeared as an absolute URL, a root-relative path
+    (/steam/apps/<appid>/<hash>.jpg) or missing — handle all three, falling
+    back to the app's header capsule on the Steam CDN.
+    """
+    appid = game.get("appid")
+    candidates = []
+
+    raw = (game.get("img_icon_url") or "").strip()
+    if raw.startswith(("http://", "https://")):
+        candidates.append(raw)
+    elif raw.startswith("/") and appid:
+        candidates.append(f"https://cdn.cloudflare.steamstatic.com{raw}")
+    elif raw and appid:
+        candidates.append(f"https://cdn.cloudflare.steamstatic.com/steam/apps/{appid}/{raw}")
+    if appid:
+        candidates.append(
+            f"https://cdn.cloudflare.steamstatic.com/steam/apps/{appid}/header.jpg"
+        )
+    return candidates
+
+
+def _embed_game_icon(game: dict) -> str | None:
+    """Try each candidate URL for a game icon until one downloads."""
+    for url in _game_icon_urls(game):
+        uri = _embed_image(url)
+        if uri:
+            return uri
+    return None
+
+
 def fetch(steam_id: str) -> dict:
     print(f"🎮 Fetching Steam data for {steam_id}...")
 
@@ -74,8 +107,10 @@ def fetch(steam_id: str) -> dict:
                  key=lambda g: -g["playtime_forever"])[:5]
     print(f"  → Owned games: {game_count}, top played: {len(top)}")
 
-    # Inline avatar as a base64 data URI (game icons intentionally omitted)
+    # Inline images (avatars / game icons) as base64 data URIs
     profile["avatar_uri"] = _embed_image(profile.get("avatarfull"))
+    for g in recent + top:
+        g["icon_uri"] = _embed_game_icon(g)
 
     return {
         "profile": profile,
