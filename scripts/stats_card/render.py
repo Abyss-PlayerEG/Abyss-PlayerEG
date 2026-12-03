@@ -334,7 +334,7 @@ def render(username: str, data: dict, art: list | None) -> str:
         f'<circle cx="16" cy="15" r="5" fill="{RED}"/>',
         f'<circle cx="34" cy="15" r="5" fill="{YELLOW}"/>',
         f'<circle cx="52" cy="15" r="5" fill="{GREEN}"/>',
-        _text(W // 2, 19, f"{username} — neofetch", SUBTEXT1, 11, weight="600", anchor="middle"),
+        _text(W // 2, 19, f"{username} — github", SUBTEXT1, 11, weight="600", anchor="middle"),
         f'<rect x="0.5" y="0.5" width="{W - 1}" height="{h - 1}" rx="10" fill="none" stroke="{CRUST}" stroke-width="1"/>',
     ]
 

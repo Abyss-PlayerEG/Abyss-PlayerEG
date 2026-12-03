@@ -8,9 +8,13 @@
 
 🧑‍💻 **Developer** · 🎮 **Gamer** · 🎵 **Music Lover** · 🎹 **Music Creator**
 
+<a href="https://github.com/Abyss-PlayerEG">
 <img src="https://raw.githubusercontent.com/Abyss-PlayerEG/Abyss-PlayerEG/output/stats.svg" alt="GitHub Stats" />
+</a>
 
+<a href="https://steamcommunity.com/profiles/76561199212492626">
 <img src="https://raw.githubusercontent.com/Abyss-PlayerEG/Abyss-PlayerEG/output/steam.svg" alt="Steam Games" />
+</a>
 
 <img src="https://streak-stats.demolab.com?user=Abyss-PlayerEG&theme=catppuccin_macchiato&hide_border=true" alt="GitHub Streak" />
 
