@@ -6,7 +6,8 @@ on:
     branches:
       - master
   schedule:
-    - cron: "30 19 * * *" # 北京时间每天 03:30
+    # GitHub Actions cron 仅支持 UTC：00:00/12:00 UTC = 北京时间 08:00/20:00，每 12 小时一次
+    - cron: "0 */12 * * *"
   workflow_dispatch:
 
 permissions:
