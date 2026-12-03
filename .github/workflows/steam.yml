@@ -1,0 +1,57 @@
+name: Steam Panel
+
+# 模块：生成 Steam 游戏面板并发布到 output 分支
+on:
+  workflow_call:
+  workflow_dispatch: # 也可单独手动触发
+
+permissions:
+  contents: write
+
+jobs:
+  update-steam:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Generate steam.svg
+        env:
+          STEAM_API_KEY: ${{ secrets.STEAM_API_KEY }}
+          STEAM_ID: ${{ vars.STEAM_ID }}
+          OUTPUT_DIR: img
+          GITHUB_USERNAME: ${{ github.repository_owner }}
+        run: python scripts/generate_steam_card.py
+
+      - name: Push steam.svg to output branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          # 暂存生成的 SVG
+          cp img/steam.svg /tmp/steam.svg
+
+          # 切到 output 分支（保留已有的 snake / stats 文件）
+          git fetch --depth 1 origin output
+          git checkout -B output FETCH_HEAD
+
+          # 更新 SVG
+          cp /tmp/steam.svg steam.svg
+          git add steam.svg
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+
+          git commit -m "chore: update steam panel"
+          git push origin output

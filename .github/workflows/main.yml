@@ -24,3 +24,9 @@ jobs:
     needs: snake
     secrets: inherit
     uses: ./.github/workflows/stats.yml
+
+  # Steam 游戏面板 → output 分支（排在 stats 之后，串行避免 push 冲突）
+  steam:
+    needs: stats
+    secrets: inherit
+    uses: ./.github/workflows/steam.yml
