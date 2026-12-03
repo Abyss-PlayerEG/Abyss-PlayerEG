@@ -4,6 +4,7 @@
 import base64
 import os
 import sys
+import time
 
 import requests
 
@@ -93,26 +94,32 @@ def fetch(steam_id: str) -> dict:
         level = None
         badge_count = None
 
-    # Recently played (last 2 weeks, max 5)
-    recent_resp = _get("IPlayerService/GetRecentlyPlayedGames/v1/",
-                       steamid=steam_id, count=5)
-    recent = recent_resp.get("response", {}).get("games", [])
-    recent.sort(key=lambda g: -g.get("playtime_2weeks", 0))
-    print(f"  → Recent games: {len(recent)}")
-
-    # All-time owned games with playtime
+    # Recently played: Steam has no "last 30 days playtime" API, so derive it
+    # from rtime_last_played (epoch of each game's last play) in GetOwnedGames.
+    # All-time top by playtime.
     owned_resp = _get("IPlayerService/GetOwnedGames/v1/",
                       steamid=steam_id, include_appinfo=1,
                       include_played_free_games=1)
     games = owned_resp.get("response", {}).get("games", [])
     game_count = owned_resp.get("response", {}).get("game_count", len(games))
-    top = sorted((g for g in games if g.get("playtime_forever", 0) > 0),
-                 key=lambda g: -g["playtime_forever"])[:5]
-    print(f"  → Owned games: {game_count}, top played: {len(top)}")
+    played = [g for g in games if g.get("playtime_forever", 0) > 0]
+
+    cutoff = int(time.time()) - 30 * 86400
+    recent = sorted(
+        (g for g in played if g.get("rtime_last_played", 0) >= cutoff),
+        key=lambda g: -g.get("rtime_last_played", 0),
+    )[:10]
+
+    top = sorted(played, key=lambda g: -g["playtime_forever"])[:15]
+    print(f"  → Owned games: {game_count}, recent(30d): {len(recent)}, top: {len(top)}")
 
     # Inline images (avatars / game icons) as base64 data URIs
     profile["avatar_uri"] = _embed_image(profile.get("avatarfull"))
+    seen = set()
     for g in recent + top:
+        if g.get("appid") in seen:
+            continue
+        seen.add(g["appid"])
         g["icon_uri"] = _embed_game_icon(g)
 
     return {

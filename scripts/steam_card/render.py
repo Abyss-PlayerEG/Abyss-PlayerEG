@@ -142,20 +142,21 @@ def render(username: str, data: dict) -> str:
     parts.append(_text(W - PAD, TITLE_H + 50, now.strftime("%Y-%m-%d %H:%M:%S"), SKY, 14,
                        weight="700", anchor="end"))
 
-    # ── Recently Played · Last 2 Weeks ──
+    # ── Recently Played · Last 30 Days ──
     y = TITLE_H + 84
-    recent_total = sum(g.get("playtime_2weeks", 0) for g in recent)
-    y, hdr = _section(y, IC_CALENDAR, "Recently Played · Last 2 Weeks",
+    recent_total = sum(g.get("playtime_forever", 0) for g in recent)
+    y, hdr = _section(y, IC_CALENDAR, "Recently Played · Last 30 Days",
                       _fmt_hours(recent_total) if recent else None)
     parts += hdr
 
-    max_2w = max((g.get("playtime_2weeks", 0) for g in recent), default=0) or 1
+    # Bar height = all-time hours of each recently played game
+    max_recent = max((g.get("playtime_forever", 0) for g in recent), default=0) or 1
     bar_x = PAD + ICON_SZ + 8 + NAME_W
     bar_avail = W - PAD - PCT_W - bar_x
     for g in recent:
         y += ROW_H
-        minutes = g.get("playtime_2weeks", 0)
-        pct = minutes / max_2w * 100
+        minutes = g.get("playtime_forever", 0)
+        pct = minutes / max_recent * 100
         icon_uri = g.get("icon_uri")
         if icon_uri:
             parts.append(
@@ -175,7 +176,7 @@ def render(username: str, data: dict) -> str:
     # ── All-Time Favorites ──
     y += 12
     top_total = sum(g.get("playtime_forever", 0) for g in top)
-    y, hdr = _section(y, IC_STAR, "All-Time Favorites · Top 5",
+    y, hdr = _section(y, IC_STAR, "All-Time Favorites · Top 15",
                       _fmt_hours(top_total) if top else None)
     parts += hdr
 
