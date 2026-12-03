@@ -82,16 +82,25 @@ def fetch(steam_id: str) -> dict:
     profile = players[0]
     print("  → Profile OK")
 
-    # Account level + badge count
+    # Account level, XP progress and badges (incl. rarity/scarcity)
     try:
-        badges = _get("IPlayerService/GetBadges/v1/", steamid=steam_id)
-        resp = badges.get("response", {})
+        resp = _get("IPlayerService/GetBadges/v1/",
+                    steamid=steam_id).get("response", {})
         level = resp.get("player_level")
-        badge_count = len(resp.get("badges", []))
+        badge_list = resp.get("badges", [])
+        badge_count = len(badge_list)
+        xp = {
+            "total": resp.get("player_xp"),
+            "level_need": resp.get("player_xp_needed_current_level"),
+            "to_level_up": resp.get("player_xp_needed_to_level_up"),
+        }
+        print(f"  → Level {level}, {badge_count} badges, XP {xp['total']}")
     except Exception as e:
         print(f"  ⚠️  Badges unavailable ({e})", file=sys.stderr)
         level = None
         badge_count = None
+        badge_list = []
+        xp = {}
 
     # Recently played (last 2 weeks, max 5)
     recent_resp = _get("IPlayerService/GetRecentlyPlayedGames/v1/",
@@ -106,6 +115,7 @@ def fetch(steam_id: str) -> dict:
                       include_played_free_games=1)
     games = owned_resp.get("response", {}).get("games", [])
     game_count = owned_resp.get("response", {}).get("game_count", len(games))
+    game_names = {g.get("appid"): g.get("name") for g in games if g.get("appid")}
     top = sorted((g for g in games if g.get("playtime_forever", 0) > 0),
                  key=lambda g: -g["playtime_forever"])[:15]
     print(f"  → Owned games: {game_count}, top: {len(top)}")
@@ -123,6 +133,9 @@ def fetch(steam_id: str) -> dict:
         "profile": profile,
         "level": level,
         "badge_count": badge_count,
+        "badges": badge_list,
+        "xp": xp,
+        "game_names": game_names,
         "game_count": game_count,
         "recent": recent,
         "top": top,

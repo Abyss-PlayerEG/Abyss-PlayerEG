@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Render the Steam games panel as a Catppuccin Macchiato SVG card."""
 
+import math
 from datetime import datetime, timedelta, timezone
 
 from stats_card.font import FONT_B64, FONT_FORMAT
@@ -9,6 +10,7 @@ from stats_card.render import (  # shared palette + helpers
     BASE,
     CRUST,
     GREEN,
+    LAVENDER,
     MANTLE,
     OVERLAY0,
     PAD,
@@ -47,6 +49,20 @@ MONO = "'JetBrainsMono Nerd Font', Menlo, Monaco, monospace"
 
 IC_CALENDAR = "calendar"
 IC_STAR = "star"
+IC_USERS = "users"
+
+# Special (non-game) badgeid → name, scraped from the public badges page.
+# Game badges are resolved via appid → GetOwnedGames name instead.
+SPECIAL_BADGES = {
+    1: "Years of Service",
+    2: "Community Leader",
+    13: "Power Player",
+    48: "Community Contributor - Legacy",
+    64: "Steam Replay 2022",
+    66: "Steam Replay 2023",
+    67: "Steam Awards Nomination Committee 2024",
+    68: "Steam Replay 2024",
+}
 
 ROW_H = 26      # game row pitch
 ICON_SZ = 18    # inline game icon size
@@ -122,6 +138,28 @@ def _game_row(y, game, bar_x, bar_avail, max_minutes, color, key="playtime_forev
     return y, parts
 
 
+def _xp_pct(level, to_level_up):
+    """Progress % toward the next Steam level.
+
+    Steam charges 100 XP per level for 1-10, +100 every 10 levels after,
+    i.e. advancing from L to L+1 costs 100 * ceil((L+1)/10). Verified against
+    the profile page: L37 → 400 XP needed, 154 remaining → 62%.
+    """
+    if level is None or to_level_up is None or to_level_up < 0:
+        return None
+    need = 100 * math.ceil((level + 1) / 10)
+    pct = (need - to_level_up) / need * 100
+    return max(0.0, min(100.0, pct))
+
+
+def _badge_name(badge, game_names):
+    """Resolve a display name: game badge → app name, special badge → map."""
+    appid = badge.get("appid")
+    if appid:
+        return game_names.get(appid) or f"App {appid}"
+    return SPECIAL_BADGES.get(badge.get("badgeid"), f"Badge #{badge.get('badgeid')}")
+
+
 def render(username: str, data: dict) -> str:
     profile = data["profile"]
     level = data.get("level")
@@ -175,8 +213,31 @@ def render(username: str, data: dict) -> str:
     parts.append(_text(W - PAD, TITLE_H + 50, now.strftime("%Y-%m-%d %H:%M:%S"), SKY, 14,
                        weight="700", anchor="end"))
 
+    # ── Steam level + XP progress bar (full width, under the header) ──
+    xp = data.get("xp") or {}
+    pct = _xp_pct(level, xp.get("to_level_up"))
+    if pct is not None:
+        xp_y = av_y + av_size + 26
+        parts.append(_text(PAD, xp_y, f"Level {level}", LAVENDER, 12, weight="700"))
+        xp_bar_x = PAD + 76
+        xp_avail = W - PAD - 210 - xp_bar_x
+        parts += _block_bar(xp_bar_x, xp_y, pct, LAVENDER, xp_avail)
+        n_blocks = max(10, int(xp_avail / PITCH))
+        parts.append(_text(xp_bar_x + n_blocks * PITCH + 10, xp_y, f"{pct:.0f}%",
+                           SUBTEXT1, 11, weight="700"))
+        bits = []
+        if xp.get("total") is not None:
+            bits.append(f"XP {xp['total']:,}")
+        if xp.get("to_level_up") is not None:
+            bits.append(f"{xp['to_level_up']} to Level {level + 1}")
+        if bits:
+            parts.append(_text(W - PAD, xp_y, esc(" · ".join(bits)), SUBTEXT0, 11,
+                               anchor="end"))
+        y = xp_y + 26
+    else:
+        y = TITLE_H + 84
+
     # ── Recently Played · Last 2 Weeks ──
-    y = TITLE_H + 84
     recent_total = sum(g.get("playtime_2weeks", 0) for g in recent)
     y, hdr = _section(y, IC_CALENDAR, "Recently Played · Last 2 Weeks",
                       _fmt_hours(recent_total) if recent else None)
@@ -204,6 +265,25 @@ def render(username: str, data: dict) -> str:
         y += ROW_H
         y, row = _game_row(y, g, bar_x, bar_avail, max_all, PEACH)
         parts += row
+
+    # ── Rarest Badges (by scarcity = global holders, ascending) ──
+    badges = data.get("badges") or []
+    game_names = data.get("game_names") or {}
+    rare = sorted((b for b in badges if b.get("scarcity")),
+                  key=lambda b: b["scarcity"])[:5]
+    if rare:
+        y += 12
+        y, hdr = _section(y, IC_USERS, "Rarest Badges",
+                          f"{data.get('badge_count') or len(badges)} badges")
+        parts += hdr
+        for b in rare:
+            y += ROW_H
+            bname = _badge_name(b, game_names)
+            lvl = b.get("level") or 0
+            label = f"{bname} · Lv.{lvl}" if lvl else bname
+            parts.append(_text(PAD, y, esc(_fit(label, W - 2 * PAD - 170)), TEXT, 12))
+            holders = f"{b['scarcity']:,} holders"
+            parts.append(_text(W - PAD, y, esc(holders), SUBTEXT1, 11, anchor="end"))
 
     # ── Footer ──
     y += 16
