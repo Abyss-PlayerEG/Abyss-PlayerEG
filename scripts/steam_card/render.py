@@ -49,7 +49,6 @@ IC_CALENDAR = "calendar"
 IC_STAR = "star"
 
 ROW_H = 26      # game row pitch
-ICON_SZ = 18    # inline game icon size
 NAME_W = 210    # name column width
 PCT_W = 60      # hours column width
 PITCH = 9       # block bar pitch (block 7 + gap 2)
@@ -146,25 +145,13 @@ def render(username: str, data: dict) -> str:
     parts += hdr
 
     max_2w = max((g.get("playtime_2weeks", 0) for g in recent), default=0) or 1
-    bar_x = PAD + ICON_SZ + 8 + NAME_W
+    bar_x = PAD + NAME_W
     bar_avail = W - PAD - PCT_W - bar_x
     for g in recent:
         y += ROW_H
         minutes = g.get("playtime_2weeks", 0)
         pct = minutes / max_2w * 100
-        icon_uri = g.get("icon_uri")
-        if icon_uri:
-            parts.append(
-                f'<image href="{icon_uri}" x="{PAD}" y="{y - 14}" width="{ICON_SZ}" '
-                f'height="{ICON_SZ}" preserveAspectRatio="xMidYMid slice"/>'
-            )
-        else:
-            parts.append(
-                f'<rect x="{PAD}" y="{y - 14}" width="{ICON_SZ}" height="{ICON_SZ}" '
-                f'rx="3" fill="{SURFACE1}"/>'
-            )
-        nx = PAD + ICON_SZ + 8
-        parts.append(_text(nx, y, esc(_truncate(g.get("name", ""), 28)), TEXT, 12))
+        parts.append(_text(PAD, y, esc(_truncate(g.get("name", ""), 30)), TEXT, 12))
         parts += _block_bar(bar_x, y, pct, TEAL, bar_avail)
         parts.append(_hours_text(W - PAD, y, minutes))
 
