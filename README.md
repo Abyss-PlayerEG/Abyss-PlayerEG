@@ -10,7 +10,7 @@
 
 <img src="https://raw.githubusercontent.com/Abyss-PlayerEG/Abyss-PlayerEG/output/stats.svg" alt="GitHub Stats" />
 
-<img src="https://streak-stats.demolab.com?user=Abyss-PlayerEG&theme=catppuccin_macchiato&hide_border=true&locale=zh" alt="GitHub Streak" />
+<img src="https://streak-stats.demolab.com?user=Abyss-PlayerEG&theme=catppuccin_macchiato&hide_border=true" alt="GitHub Streak" />
 
 ---
 
