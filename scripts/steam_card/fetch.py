@@ -115,12 +115,12 @@ def fetch(steam_id: str) -> dict:
 
     # Inline images (avatars / game icons) as base64 data URIs
     profile["avatar_uri"] = _embed_image(profile.get("avatarfull"))
-    seen = set()
+    icon_cache: dict = {}
     for g in recent + top:
-        if g.get("appid") in seen:
-            continue
-        seen.add(g["appid"])
-        g["icon_uri"] = _embed_game_icon(g)
+        appid = g.get("appid")
+        if appid not in icon_cache:
+            icon_cache[appid] = _embed_game_icon(g)
+        g["icon_uri"] = icon_cache[appid]
 
     return {
         "profile": profile,

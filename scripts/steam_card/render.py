@@ -50,9 +50,16 @@ IC_STAR = "star"
 
 ROW_H = 26      # game row pitch
 ICON_SZ = 18    # inline game icon size
-NAME_W = 210    # name column width
+NAME_W = 210    # name column width (icon excluded)
 PCT_W = 60      # hours column width
 PITCH = 9       # block bar pitch (block 7 + gap 2)
+
+
+def _fit(s, avail_px: int, size: int = 12) -> str:
+    """Truncate to what fits in avail_px pixels (monospace), with an ellipsis."""
+    s = str(s)
+    max_chars = max(4, int((avail_px - 6) / (size * 0.6)))
+    return s if len(s) <= max_chars else s[: max_chars - 1] + "…"
 
 
 def _fmt_hours(minutes: int) -> str:
@@ -87,6 +94,32 @@ def _section(y, icon, title, total):
     if total:
         parts.append(_text(W - PAD, y, esc(total), GREEN, 12, weight="700", anchor="end"))
     return y + 6, parts
+
+
+def _game_row(y, game, bar_x, bar_avail, max_minutes, color):
+    """One game row: icon + name (pixel-fitted) + block bar + hours."""
+    parts = []
+    minutes = game.get("playtime_forever", 0)
+    pct = minutes / max_minutes * 100
+
+    icon_uri = game.get("icon_uri")
+    if icon_uri:
+        parts.append(
+            f'<image href="{icon_uri}" x="{PAD}" y="{y - 14}" width="{ICON_SZ}" '
+            f'height="{ICON_SZ}" preserveAspectRatio="xMidYMid slice"/>'
+        )
+    else:
+        parts.append(
+            f'<rect x="{PAD}" y="{y - 14}" width="{ICON_SZ}" height="{ICON_SZ}" '
+            f'rx="3" fill="{SURFACE1}"/>'
+        )
+
+    nx = PAD + ICON_SZ + 8
+    name = _fit(game.get("name", ""), bar_x - nx - 8)
+    parts.append(_text(nx, y, esc(name), TEXT, 12))
+    parts += _block_bar(bar_x, y, pct, color, bar_avail)
+    parts.append(_hours_text(W - PAD, y, minutes))
+    return y, parts
 
 
 def render(username: str, data: dict) -> str:
@@ -155,23 +188,8 @@ def render(username: str, data: dict) -> str:
     bar_avail = W - PAD - PCT_W - bar_x
     for g in recent:
         y += ROW_H
-        minutes = g.get("playtime_forever", 0)
-        pct = minutes / max_recent * 100
-        icon_uri = g.get("icon_uri")
-        if icon_uri:
-            parts.append(
-                f'<image href="{icon_uri}" x="{PAD}" y="{y - 14}" width="{ICON_SZ}" '
-                f'height="{ICON_SZ}" preserveAspectRatio="xMidYMid slice"/>'
-            )
-        else:
-            parts.append(
-                f'<rect x="{PAD}" y="{y - 14}" width="{ICON_SZ}" height="{ICON_SZ}" '
-                f'rx="3" fill="{SURFACE1}"/>'
-            )
-        nx = PAD + ICON_SZ + 8
-        parts.append(_text(nx, y, esc(_truncate(g.get("name", ""), 28)), TEXT, 12))
-        parts += _block_bar(bar_x, y, pct, TEAL, bar_avail)
-        parts.append(_hours_text(W - PAD, y, minutes))
+        y, row = _game_row(y, g, bar_x, bar_avail, max_recent, TEAL)
+        parts += row
 
     # ── All-Time Favorites ──
     y += 12
@@ -181,15 +199,10 @@ def render(username: str, data: dict) -> str:
     parts += hdr
 
     max_all = max((g.get("playtime_forever", 0) for g in top), default=0) or 1
-    bar_x = PAD + NAME_W
-    bar_avail = W - PAD - PCT_W - bar_x
     for g in top:
         y += ROW_H
-        minutes = g.get("playtime_forever", 0)
-        pct = minutes / max_all * 100
-        parts.append(_text(PAD, y, esc(_truncate(g.get("name", ""), 30)), TEXT, 12))
-        parts += _block_bar(bar_x, y, pct, PEACH, bar_avail)
-        parts.append(_hours_text(W - PAD, y, minutes))
+        y, row = _game_row(y, g, bar_x, bar_avail, max_all, PEACH)
+        parts += row
 
     # ── Footer ──
     y += 16
