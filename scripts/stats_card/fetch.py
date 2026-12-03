@@ -71,7 +71,9 @@ def fetch(username: str) -> dict:
 def fetch_commit_times(username: str) -> list[str]:
     """Fetch commit timestamps (last 12 months) via the search API."""
     print("  → Fetching commit times (last 12 months)...")
-    since = (datetime.now(timezone.utc) - timedelta(days=365)).strftime("%Y-%m-%d")
+    # 东八区 (UTC+8) 时间基准
+    cst = timezone(timedelta(hours=8))
+    since = (datetime.now(cst) - timedelta(days=365)).strftime("%Y-%m-%d")
     times: list[str] = []
     page = 1
     while page <= 10:  # search API caps at 1000 results

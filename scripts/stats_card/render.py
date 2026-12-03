@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Render the Catppuccin Macchiato neofetch-style info card as SVG."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from xml.sax.saxutils import escape
+
+# 东八区 (Asia/Shanghai)
+CST = timezone(timedelta(hours=8))
 
 # ── Catppuccin Macchiato palette ─────────────────────────────────────────────
 ROSEWATER = "#f4dbd6"
@@ -166,7 +169,7 @@ def render(username: str, data: dict, art: list | None) -> str:
     profile = data["profile"]
     lang_bytes = data["language_bytes"]
     total_stars = data["total_stars"]
-    now = datetime.now(timezone.utc)
+    now = datetime.now(CST)
 
     name = profile.get("name") or username
     created = datetime.fromisoformat(profile["created_at"].replace("Z", "+00:00"))
@@ -174,7 +177,7 @@ def render(username: str, data: dict, art: list | None) -> str:
     months = ((now - created).days % 365) // 30
     tenure = f"{years}y {months}m" if years > 0 else f"{months}m"
     tenure_long = f"{years} years, {months} months" if years > 0 else f"{months} months"
-    joined = created.strftime("%Y-%m-%d")
+    joined = created.astimezone(CST).strftime("%Y-%m-%d")
 
     sorted_langs = sorted(lang_bytes.items(), key=lambda x: -x[1])[:8]
     top_total = sum(v for _, v in sorted_langs) or 1
@@ -192,7 +195,7 @@ def render(username: str, data: dict, art: list | None) -> str:
 
     # ── Top-right timestamp block ──
     stamp = now.strftime("%Y-%m-%d %H:%M:%S")
-    parts.append(_text(W - PAD, TITLE_H + 14, "UTC · LAST UPDATED", OVERLAY0, 10, anchor="end"))
+    parts.append(_text(W - PAD, TITLE_H + 14, "UTC+8 · LAST UPDATED", OVERLAY0, 10, anchor="end"))
     parts.append(_text(W - PAD, TITLE_H + 32, stamp, SKY, 14, weight="700", anchor="end"))
 
     # ── Big title ──

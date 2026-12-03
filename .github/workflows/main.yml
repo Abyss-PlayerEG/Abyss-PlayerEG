@@ -18,9 +18,8 @@ jobs:
     uses: ./.github/workflows/snake.yml
 
   # 统计卡片 → output 分支（排在 snake 之后，避免两个 job 同时 push 同一分支）
-  # push 时不运行，只在定时/手动时更新
+  # push、定时、手动触发时均运行
   stats:
     needs: snake
-    if: github.event_name != 'push'
     secrets: inherit
     uses: ./.github/workflows/stats.yml
