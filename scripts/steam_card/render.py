@@ -72,10 +72,13 @@ PITCH = 9       # block bar pitch (block 7 + gap 2)
 
 
 def _fit(s, avail_px: int, size: int = 12) -> str:
-    """Truncate to what fits in avail_px pixels (monospace), with an ellipsis."""
-    s = str(s)
-    max_chars = max(4, int((avail_px - 6) / (size * 0.6)))
-    return s if len(s) <= max_chars else s[: max_chars - 1] + "…"
+    """Truncate to what fits in avail_px pixels (monospace), with an ellipsis.
+
+    Uses display cells rather than ``len()`` so CJK/full-width glyphs
+    (2 cells each) don't overflow the box.
+    """
+    max_cells = max(4, int((avail_px - 6) / (size * 0.6)))
+    return _truncate(s, max_cells)
 
 
 def _fmt_hours(minutes: int) -> str:
@@ -196,11 +199,13 @@ def render(username: str, data: dict) -> str:
         )
 
     tx = av_x + av_size + 16
-    parts.append(_text(tx, av_y + 24, esc(name), GREEN, 17, weight="700"))
+    # Keep the identity block clear of the top-right timestamp column.
+    name_avail = W - PAD - 170 - tx
+    parts.append(_text(tx, av_y + 24, esc(_fit(name, name_avail, 17)), GREEN, 17, weight="700"))
     meta = f"Steam · {steam_id}"
     if joined:
         meta += f" · Since {joined}"
-    parts.append(_text(tx, av_y + 46, esc(_truncate(meta, 80)), SUBTEXT0, 11))
+    parts.append(_text(tx, av_y + 46, esc(_fit(meta, W - PAD - tx, 11)), SUBTEXT0, 11))
 
     # Top-right timestamp (UTC+8)
     parts.append(_text(W - PAD, TITLE_H + 30, "UTC+8 · LAST UPDATED", OVERLAY0, 10, anchor="end"))

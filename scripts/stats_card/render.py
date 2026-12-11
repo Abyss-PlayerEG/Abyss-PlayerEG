@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Render the Catppuccin Macchiato neofetch-style info card as SVG."""
 
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from xml.sax.saxutils import escape
 
@@ -121,9 +122,29 @@ def _icon(x, y, name, size, color):
     )
 
 
-def _truncate(s: str, n: int) -> str:
+VALUE_DX = 130  # value column offset from the right column origin
+
+
+def _cells(s: str) -> int:
+    """Monospace display width in cells — CJK/full-width glyphs take 2."""
+    return sum(
+        2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1 for ch in str(s)
+    )
+
+
+def _truncate(s: str, max_cells: int) -> str:
+    """Trim to max_cells monospace cells, appending an ellipsis when needed."""
     s = str(s)
-    return s if len(s) <= n else s[: n - 1] + "…"
+    if _cells(s) <= max_cells:
+        return s
+    out, used = [], 0
+    for ch in s:
+        w = 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+        if used + w > max_cells - 1:  # keep room for the ellipsis
+            break
+        out.append(ch)
+        used += w
+    return "".join(out) + "…"
 
 
 def _field(y, right_x, icon, label, value, color):
@@ -131,7 +152,7 @@ def _field(y, right_x, icon, label, value, color):
     parts = [
         _icon(right_x, y, icon, 12, color),
         _text(right_x + 22, y, f"{esc(label)}:", SUBTEXT0, 12),
-        _text(right_x + 130, y, esc(value), color, 12),
+        _text(right_x + VALUE_DX, y, esc(value), color, 12),
     ]
     return y + ROW_H, parts
 
@@ -206,6 +227,9 @@ def render(username: str, data: dict, art: list | None) -> str:
     y += LINE_ADV
 
     # ── Group 1: profile fields ──
+    # Monospace advance = 0.6em; full-width glyphs (CJK) occupy 2 cells.
+    value_x = right_x + VALUE_DX
+    max_cells = max(4, int((W - PAD - value_x) / (12 * 0.6)))
     fields = [
         (IC_USER, "Name", f"{name} (@{username})", SKY),
         (IC_MAP, "Location", profile.get("location"), TEXT),
@@ -217,7 +241,7 @@ def render(username: str, data: dict, art: list | None) -> str:
     for icon, label, value, color in fields:
         if not value:
             continue
-        y, row_parts = _field(y, right_x, icon, label, _truncate(value, 38), color)
+        y, row_parts = _field(y, right_x, icon, label, _truncate(value, max_cells), color)
         parts += row_parts
 
     # ── Group 2: GitHub stats ──
